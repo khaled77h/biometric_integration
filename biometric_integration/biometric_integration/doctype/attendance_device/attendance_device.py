@@ -5,6 +5,7 @@ from __future__ import annotations
 
 from frappe.model.document import Document
 
+from biometric_integration.services.checkin import get_shift_location_coordinates
 from biometric_integration.utils.device_cache import invalidate_device_cache
 
 _BRAND_BLOB_FIELD = {
@@ -14,6 +15,12 @@ _BRAND_BLOB_FIELD = {
 
 
 class AttendanceDevice(Document):
+    def validate(self):
+        if self.shift_location:
+            self.latitude, self.longitude = get_shift_location_coordinates(self.shift_location)
+        else:
+            self.latitude = self.longitude = None
+
     def after_insert(self):
         # Clear any cached "unregistered" verdict so the device is accepted on its next poll.
         invalidate_device_cache(self.name)
