@@ -37,6 +37,10 @@
   "project",
   "branch",
   "column_break_3",
+  "section_geolocation",
+  "shift_location",
+  "latitude",
+  "longitude",
   "section_sync",
   "disable_employee_sync"
  ],
@@ -154,7 +158,7 @@
    "fieldtype": "Small Text",
    "label": "Supported Biometrics",
    "read_only": 1,
-   "description": "Comma-separated list e.g. FP,FACE,CARD \u2014 populated automatically on device registration"
+   "description": "Comma-separated list e.g. FP,FACE,CARD — populated automatically on device registration"
   },
   {
    "fieldname": "column_break_cap",
@@ -171,7 +175,7 @@
    "fieldtype": "Int",
    "label": "Fingerprint Algorithm Version",
    "read_only": 1,
-   "description": "ZKTeco FP algorithm version (e.g. 10). Templates only transfer between devices sharing the same version \u2014 populated automatically from what the device reports when it registers and on Refresh Device Info."
+   "description": "ZKTeco FP algorithm version (e.g. 10). Templates only transfer between devices sharing the same version — populated automatically from what the device reports when it registers and on Refresh Device Info."
   },
   {
    "fieldname": "fp_version_override",
@@ -245,6 +249,33 @@
    "label": "Force Full Resync",
    "default": "0",
    "description": "Set by Sync Enrollments: the next handshake asks the device to replay everything, then this clears itself."
+  },
+  {
+   "fieldname": "section_geolocation",
+   "fieldtype": "Section Break",
+   "label": "Geolocation"
+  },
+  {
+   "fieldname": "shift_location",
+   "fieldtype": "Link",
+   "label": "Shift Location",
+   "options": "Shift Location"
+  },
+  {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "fetch_from": "shift_location.latitude",
+   "read_only": 1,
+   "precision": "8"
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "fetch_from": "shift_location.longitude",
+   "read_only": 1,
+   "precision": "8"
   }
  ],
  "index_web_pages_for_search": 1,
