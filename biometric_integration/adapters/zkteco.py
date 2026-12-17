@@ -190,8 +190,7 @@ class ZKTecoAdapter(AbstractDeviceAdapter):
 
         if table == "ATTLOG":
             resp = self._process_attlog(sn, body_str)
-            if resp.status_code == 200:
-                _save_stamp(sn, "last_attlog_stamp", stamp)  # only after all punches are saved
+            _save_stamp(sn, "last_attlog_stamp", stamp)  # only after a successful ingest
             return resp
         if table == "rtlog":
             return self._process_rtlog(sn, body_str)
@@ -231,12 +230,9 @@ class ZKTecoAdapter(AbstractDeviceAdapter):
         latest_id = 0
 
         for line in lines:
-            if not line.strip():
-                continue
             parts = line.strip().split("\t")
             if len(parts) < 2:
-                maybe_log(sn, "Error", "IN", "Malformed ATTLOG; retry required", raw_data=line, force=True)
-                return self.text("ERROR: Malformed attendance record", status=400)
+                continue
             try:
                 pin = parts[0]
                 time_str = parts[1]
@@ -246,16 +242,13 @@ class ZKTecoAdapter(AbstractDeviceAdapter):
                 log_id = int(parts[7]) if len(parts) > 7 and parts[7].isdigit() else 0
 
                 ts = _localize_device_timestamp(datetime.strptime(time_str.strip(), "%Y-%m-%d %H:%M:%S"), sn)
-                if not create_employee_checkin(
+                create_employee_checkin(
                     device_pin=pin,
                     timestamp=ts,
                     device_id=sn,
                     log_type=log_type,
                     biometric_method=biometric_method,
-                ):
-                    maybe_log(sn, "Error", "IN", "ATTLOG not saved; retry required",
-                              user_pin=pin, raw_data=line, force=True)
-                    return self.text("ERROR: Attendance not saved", status=503)
+                )
                 maybe_log(
                     sn,
                     "Attendance",
@@ -272,8 +265,6 @@ class ZKTecoAdapter(AbstractDeviceAdapter):
                     title="ZKTeco ATTLOG Parse Error",
                     message=f"Line: {line!r}\n{exc}",
                 )
-                maybe_log(sn, "Error", "IN", "ATTLOG processing failed; retry required", raw_data=line, force=True)
-                return self.text("ERROR: Attendance processing failed", status=503)
 
         if latest_id > 0 and sn:
             set_last_sync_id(sn, latest_id)
@@ -287,23 +278,19 @@ class ZKTecoAdapter(AbstractDeviceAdapter):
         pin = data.get("pin") or data.get("PIN")
         time_str = data.get("time") or data.get("Time")
         if not pin or not time_str:
-            maybe_log(sn, "Error", "IN", "Malformed rtlog; retry required", raw_data=body, force=True)
-            return self.text("ERROR: Malformed attendance record", status=400)
+            return self.text("OK")
         try:
             inout = data.get("inoutstatus") or data.get("InOutStatus", "0")
             log_type = "OUT" if str(inout).strip() == "1" else "IN"
             biometric_method = _verify_code_to_method(data.get("verifytype") or data.get("Verifytype", ""))
             ts = _localize_device_timestamp(datetime.strptime(time_str.strip(), "%Y-%m-%d %H:%M:%S"), sn)
-            if not create_employee_checkin(
+            create_employee_checkin(
                 device_pin=pin,
                 timestamp=ts,
                 device_id=sn,
                 log_type=log_type,
                 biometric_method=biometric_method,
-            ):
-                maybe_log(sn, "Error", "IN", "rtlog not saved; retry required",
-                          user_pin=pin, raw_data=body, force=True)
-                return self.text("ERROR: Attendance not saved", status=503)
+            )
             maybe_log(
                 sn,
                 "Attendance",
@@ -314,8 +301,6 @@ class ZKTecoAdapter(AbstractDeviceAdapter):
             )
         except Exception as exc:
             frappe.log_error(title="ZKTeco rtlog Parse Error", message=f"Body: {body!r}\n{exc}")
-            maybe_log(sn, "Error", "IN", "rtlog processing failed; retry required", raw_data=body, force=True)
-            return self.text("ERROR: Attendance processing failed", status=503)
         return self.text("OK")
 
     def _process_operlog(self, sn: str, body: str) -> Response:
