@@ -16,6 +16,24 @@ import frappe
 from biometric_integration.utils.device_cache import get_employee_by_pin
 
 
+def get_shift_location_coordinates(shift_location: str) -> tuple[float, float]:
+    """Resolve the current configured coordinates, never cached device copies."""
+    location = frappe.db.get_value(
+        "Shift Location", shift_location, ["latitude", "longitude"], as_dict=True
+    )
+    if not location:
+        frappe.throw(f"Shift Location {shift_location} does not exist.")
+    try:
+        latitude, longitude = float(location.latitude), float(location.longitude)
+    except (TypeError, ValueError, OverflowError):
+        frappe.throw(f"Shift Location {shift_location} requires valid coordinates.")
+    if not (-90 <= latitude <= 90 and -180 <= longitude <= 180) or (
+        latitude == 0 and longitude == 0
+    ):
+        frappe.throw(f"Shift Location {shift_location} requires valid coordinates.")
+    return latitude, longitude
+
+
 def create_employee_checkin(
     device_pin: str,
     timestamp: datetime,
@@ -59,6 +77,13 @@ def create_employee_checkin(
         checkin.device_id = device_id
         if biometric_method:
             checkin.biometric_method = biometric_method
+
+        if device_id:
+            shift_location = frappe.db.get_value("Attendance Device", device_id, "shift_location")
+            if shift_location:
+                checkin.latitude, checkin.longitude = get_shift_location_coordinates(shift_location)
+            elif frappe.db.get_single_value("HR Settings", "allow_geolocation_tracking"):
+                frappe.throw(f"Configure a Shift Location for Attendance Device {device_id}.")
 
         checkin.insert(
             ignore_mandatory=not bool(employee_id),
