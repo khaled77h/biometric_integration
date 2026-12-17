@@ -196,24 +196,18 @@ def _handle_realtime_glog(payload: dict, ctx: dict) -> Reply:
         except Exception:
             biometric_method = None
 
-        if not create_employee_checkin(
+        create_employee_checkin(
             device_pin=user_id,
             timestamp=ts,
             device_id=dev_id,
             log_type=log_type,
             biometric_method=biometric_method,
-        ):
-            maybe_log(dev_id, "Error", "IN", "Attendance not saved; retry required",
-                      user_pin=user_id, raw_data=ctx.get("raw_dump"), force=True)
-            return _fail_bytes(), 503, {"response_code": "ERROR"}
+        )
         maybe_log(dev_id, "Attendance", "IN", f"PIN={user_id} {log_type} at {ts}",
                   user_pin=user_id, raw_data=ctx.get("raw_dump"))
         return (_ok_bytes(), 200, _resp_headers(trans_id=trans_id))
     except Exception as exc:
         frappe.log_error(title="EBKN realtime_glog Error", message=str(exc))
-        maybe_log(ctx.get("dev_id") or "unknown", "Error", "IN",
-                  "Attendance processing failed; retry required",
-                  raw_data=ctx.get("raw_dump"), force=True)
         return _fail_bytes(), 400, {"response_code": "ERROR"}
 
 
